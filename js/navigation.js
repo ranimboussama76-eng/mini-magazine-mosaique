@@ -8,7 +8,13 @@
 // Parties de la page remplacées à chaque navigation
 const ZONES = [".site-header", "main", ".site-footer"];
 
-let cheminActuel = location.pathname;
+// Adresse de la page affichée, sans l'ancre : « /article.php?id=3 »
+// (la partie ?id=3 compte : article.php?id=1 et ?id=2 sont deux pages)
+function adresseSansAncre(url) {
+  return url.pathname + url.search;
+}
+
+let cheminActuel = adresseSansAncre(location);
 let apresChargement = function () {};
 
 // Zone invisible lue par les lecteurs d'écran : « Page chargée : … »
@@ -24,7 +30,7 @@ function annoncer(message) {
   zone.textContent = message;
 }
 
-// Faut-il charger ce lien avec fetch ?
+
 function estLienInterne(lien, event) {
   if (event.defaultPrevented) return false;            // déjà géré (ex. : filtre)
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -32,9 +38,12 @@ function estLienInterne(lien, event) {
   }
   if (lien.target || lien.hasAttribute("download")) return false;
   if (lien.origin !== location.origin) return false;   // site externe, mailto:
-  if (!/(\.html|\/)$/.test(lien.pathname)) return false;
+  // Pages du site : .html (version statique) ou .php (version avec base de données)
+  if (!/(\.html|\.php|\/)$/.test(lien.pathname)) return false;
+  // L'administration et les scripts api/ ne font pas partie du magazine
+  if (/\/(admin|api)\//.test(lien.pathname)) return false;
   // Ancre dans la même page (ex. : « Aller au contenu ») : le navigateur s'en occupe
-  if (lien.pathname === location.pathname && lien.hash) return false;
+  if (adresseSansAncre(lien) === adresseSansAncre(location) && lien.hash) return false;
   return true;
 }
 
@@ -50,7 +59,7 @@ async function chargerPage(url, ajouterHistorique) {
     // L'adresse change AVANT l'insertion : les chemins relatifs des images
     // et des liens (ex. : ../images/...) sont lus depuis la nouvelle page.
     if (ajouterHistorique) history.pushState(null, "", url);
-    cheminActuel = new URL(url, location.href).pathname;
+    cheminActuel = adresseSansAncre(new URL(url, location.href));
 
     ZONES.forEach(function (selecteur) {
       const ancienne = document.querySelector(selecteur);
@@ -103,7 +112,7 @@ export function initialiserNavigation(fonctionApresChargement) {
   // Boutons Précédent / Suivant du navigateur
   window.addEventListener("popstate", function () {
     // Simple changement d'ancre dans la même page : rien à charger
-    if (location.pathname === cheminActuel) return;
+    if (adresseSansAncre(location) === cheminActuel) return;
     chargerPage(location.href, false);
   });
 }

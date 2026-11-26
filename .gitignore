@@ -6,3 +6,6 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Images envoyées depuis l'administration (contenu de test local)
+images/uploads/
