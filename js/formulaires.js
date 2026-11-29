@@ -70,11 +70,39 @@ function afficherSucces(formulaire, message) {
   zone.textContent = message;
 }
 
-/* quandValide (facultatif) : fonction appelée avec les données du
-   formulaire quand tout est correct (ex. : enregistrer un commentaire). */
+// Erreur qui ne concerne aucun champ (serveur indisponible...) : sous le formulaire
+function afficherErreurGenerale(formulaire, message) {
+  let zone = formulaire.querySelector(".form-error");
+  if (!zone) {
+    zone = document.createElement("p");
+    zone.className = "field-error form-error";
+    zone.setAttribute("role", "alert");
+    formulaire.appendChild(zone);
+  }
+  zone.textContent = message;
+}
+
+/* Envoie le formulaire au script PHP indiqué dans son attribut action
+   (ex. : api/contact.php) et renvoie la réponse JSON du serveur. */
+async function envoyerAuServeur(formulaire) {
+  const reponse = await fetch(formulaire.action, {
+    method: "POST",
+    body: new FormData(formulaire),
+    headers: { Accept: "application/json" } // le PHP répond en JSON, pas par une redirection
+  });
+  const donnees = await reponse.json();
+  return donnees;
+}
+
+/* quandValide (facultatif) : fonction appelée quand tout est correct, avec
+   les données du formulaire et, en version PHP, la réponse du serveur
+   (ex. : afficher le commentaire qui vient d'être enregistré). */
 export function initialiserFormulaire(formulaire, messageSucces, quandValide) {
   if (!formulaire) return;
-  const champs = formulaire.querySelectorAll("input, select, textarea");
+  const champs = formulaire.querySelectorAll("input:not([type=hidden]), select, textarea");
+  // Version PHP : le formulaire pointe vers un script du dossier api/
+  const versLeServeur = /(^|\/)api\//.test(formulaire.getAttribute("action") || "");
+  const bouton = formulaire.querySelector("[type=submit]");
 
   // On remplace les bulles du navigateur par nos propres messages
   formulaire.noValidate = true;
@@ -92,8 +120,8 @@ export function initialiserFormulaire(formulaire, messageSucces, quandValide) {
     });
   });
 
-  formulaire.addEventListener("submit", function (event) {
-    event.preventDefault(); // semaine 3 : envoi réel vers le script PHP
+  formulaire.addEventListener("submit", async function (event) {
+    event.preventDefault();
     let premierInvalide = null;
 
     champs.forEach(function (champ) {
@@ -108,8 +136,40 @@ export function initialiserFormulaire(formulaire, messageSucces, quandValide) {
       return;
     }
 
-    if (quandValide) quandValide(new FormData(formulaire));
-    afficherSucces(formulaire, messageSucces);
+    let reponse = null;
+    afficherErreurGenerale(formulaire, "");
+    if (versLeServeur) {
+      bouton.disabled = true; // évite un double envoi pendant l'attente
+      try {
+        reponse = await envoyerAuServeur(formulaire);
+      } catch (erreur) {
+        reponse = { ok: false, message: "Envoi impossible. Vérifiez votre connexion et réessayez." };
+      } finally {
+        bouton.disabled = false;
+      }
+
+      if (!reponse.ok) {
+        // Le serveur a refusé un champ : son message s'affiche sous ce champ
+        const erreurs = reponse.erreurs || {};
+        let premier = null;
+        champs.forEach(function (champ) {
+          if (erreurs[champ.name]) {
+            afficherErreur(champ, erreurs[champ.name]);
+            premier = premier || champ;
+          }
+        });
+        afficherSucces(formulaire, "");
+        if (premier) {
+          premier.focus();
+        } else {
+          afficherErreurGenerale(formulaire, reponse.message || "Une erreur est survenue. Réessayez plus tard.");
+        }
+        return;
+      }
+    }
+
+    if (quandValide) quandValide(new FormData(formulaire), reponse);
+    afficherSucces(formulaire, (reponse && reponse.message) || messageSucces);
     formulaire.reset();
     // Remet les compteurs de caractères à zéro
     formulaire.querySelectorAll("textarea").forEach(function (zone) {

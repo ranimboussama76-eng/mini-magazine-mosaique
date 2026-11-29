@@ -1252,6 +1252,23 @@ textarea.input {
   transform: scale(1.2);
 }
 
+.like-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+/* Erreur d'enregistrement du « J'aime » (version PHP) */
+.like-status {
+  margin-left: 12px;
+  font-size: 0.8rem;
+  color: var(--terracotta);
+}
+
+/* Erreur qui ne concerne aucun champ (serveur indisponible) */
+.form-error:empty {
+  display: none;
+}
+
 .comments-title {
   font-size: 1.25rem;
   margin: 36px 0 12px;
