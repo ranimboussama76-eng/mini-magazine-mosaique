@@ -6,6 +6,8 @@ spring:
     name: catalogue-service
 
 eureka:
+  instance:
+    hostname: localhost   # s'enregistrer sous localhost (evite les erreurs 500 sous Windows)
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
